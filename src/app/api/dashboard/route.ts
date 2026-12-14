@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/infrastructure/security/auth';
-import { getDashboardSnapshot } from '@/infrastructure/repositories/parking-repository';
+import { getDashboardSnapshot } from '@/infrastructure/repositories';
 
 export async function GET() {
   const user = await getAuthenticatedUser();
@@ -8,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
   }
   try {
-    const snapshot = getDashboardSnapshot(user);
+    const snapshot = await getDashboardSnapshot(user);
     return NextResponse.json(snapshot);
   } catch (err) {
     console.error('Dashboard error:', err);

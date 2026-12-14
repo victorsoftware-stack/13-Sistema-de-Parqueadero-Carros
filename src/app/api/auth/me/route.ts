@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAuthenticatedUser } from '@/infrastructure/security/auth';
-import { updateUserLocale } from '@/infrastructure/repositories/parking-repository';
+import { updateUserLocale } from '@/infrastructure/repositories';
 
 export async function GET() {
   const user = await getAuthenticatedUser();
@@ -22,6 +22,6 @@ export async function PATCH(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: 'INVALID_LOCALE' }, { status: 400 });
   }
-  updateUserLocale(user.id, parsed.data.preferredLocale);
+  await updateUserLocale(user.id, parsed.data.preferredLocale);
   return NextResponse.json({ ok: true, preferredLocale: parsed.data.preferredLocale });
 }

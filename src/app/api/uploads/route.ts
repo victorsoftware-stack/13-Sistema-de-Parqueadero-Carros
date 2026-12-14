@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { put } from '@vercel/blob';
 import { hasPermission } from '@/domain/rbac';
 import { getAuthenticatedUser } from '@/infrastructure/security/auth';
 import { getDb } from '@/infrastructure/db/sqlite';
@@ -37,14 +38,26 @@ export async function POST(request: Request) {
     }
 
     const id = `car-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const buffer = Buffer.from(await file.arrayBuffer());
+
+    // Permanent Vercel Blob CDN storage when provisioned
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const blob = await put(`cars/${id}`, buffer, {
+        access: 'public',
+        contentType: file.type,
+        addRandomSuffix: false,
+      });
+      return NextResponse.json({ url: blob.url, storage: 'vercel-blob' }, { status: 201 });
+    }
+
+    // Local SQLite fallback when running offline without Blob token
     const db = getDb();
     db.prepare(`
       INSERT INTO uploaded_photos (id, mime_type, data, created_at)
       VALUES (?, ?, ?, ?)
-    `).run(id, file.type, bytes, new Date().toISOString());
+    `).run(id, file.type, new Uint8Array(buffer), new Date().toISOString());
 
-    return NextResponse.json({ url: `/api/uploads/${id}` }, { status: 201 });
+    return NextResponse.json({ url: `/api/uploads/${id}`, storage: 'sqlite' }, { status: 201 });
   } catch (err) {
     console.error('Upload error:', err);
     return NextResponse.json({ error: 'UPLOAD_FAILED' }, { status: 500 });

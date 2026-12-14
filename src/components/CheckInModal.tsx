@@ -1,11 +1,22 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Camera, Car, Check, MapPin, Upload, User, X } from 'lucide-react';
+import { Camera, Car, Check, ClipboardCheck, MapPin, Upload, User, X } from 'lucide-react';
 import type { Locale, ParkingSpot, ShiftRecord, VehicleType } from '@/domain/types';
 import { PRESET_CAR_PHOTOS } from '@/domain/car-catalog';
 import { DICTIONARY } from '@/i18n/dictionary';
 import { LicensePlateBadge, ShiftBadge } from '@/components/LicensePlateBadge';
+import { compressImageToWebp } from '@/lib/image-compress';
+
+const INSPECTION_KEYS = [
+  'NO_DAMAGE',
+  'FRONT_SCRATCH',
+  'SIDE_DENT',
+  'BUMPER_MARK',
+  'GLASS_OK',
+  'VALUABLES_DECLARED',
+  'EV_CABLE',
+] as const;
 
 const VEHICLE_TYPES: VehicleType[] = [
   'SEDAN',
@@ -54,17 +65,27 @@ export function CheckInModal({
     initialSpotId ?? availableSpots[0]?.id ?? 0
   );
   const [notes, setNotes] = useState('');
+  const [inspectionChecklist, setInspectionChecklist] = useState<string[]>(['NO_DAMAGE']);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  function toggleInspection(key: string) {
+    setInspectionChecklist((prev) => {
+      if (prev.includes(key)) return prev.filter((k) => k !== key);
+      if (key === 'NO_DAMAGE') return ['NO_DAMAGE'];
+      return [...prev.filter((k) => k !== 'NO_DAMAGE'), key];
+    });
+  }
+
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     setUploading(true);
     setError(null);
     try {
+      const optimizedFile = await compressImageToWebp(rawFile);
       const form = new FormData();
-      form.append('file', file);
+      form.append('file', optimizedFile);
       const res = await fetch('/api/uploads', { method: 'POST', body: form });
       const data = await res.json();
       if (!res.ok) {
@@ -121,6 +142,7 @@ export function CheckInModal({
           ownerEmail,
           spotId: Number(spotId),
           notes,
+          inspectionChecklist,
         }),
       });
       const data = await res.json();
@@ -406,6 +428,33 @@ export function CheckInModal({
                   </button>
                 );
               })}
+            </div>
+
+            <div className="mt-4">
+              <span className="mb-2 inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <ClipboardCheck className="h-4 w-4 text-emerald-600" />
+                {t.inspectionChecklistTitle}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {INSPECTION_KEYS.map((key) => {
+                  const active = inspectionChecklist.includes(key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => toggleInspection(key)}
+                      className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                        active
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'border border-slate-200 bg-white text-slate-600 hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'
+                      }`}
+                    >
+                      {active ? '✓ ' : ''}
+                      {t.inspectionItems[key]}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="mt-3">

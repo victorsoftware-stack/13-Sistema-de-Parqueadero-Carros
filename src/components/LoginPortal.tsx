@@ -105,8 +105,14 @@ export function LoginPortal({
   onLoggedIn: (user: PublicUser) => void;
 }) {
   const t = DICTIONARY[locale];
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('admin@parkflow.app');
   const [password, setPassword] = useState('Admin123!');
+  const [regName, setRegName] = useState('');
+  const [regDoc, setRegDoc] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -126,7 +132,39 @@ export function LoginPortal({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(t.invalidCredentials);
+        setError(res.status === 429 ? t.tooManyRequests : t.invalidCredentials);
+        return;
+      }
+      onLoggedIn(data.user);
+    } catch {
+      setError(t.errors.SERVER_ERROR);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleRegister(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: regName,
+          documentId: regDoc,
+          phone: regPhone,
+          email: regEmail,
+          password: regPassword,
+          preferredLocale: locale,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 429) setError(t.tooManyRequests);
+        else if (data.error === 'ACCOUNT_ALREADY_EXISTS') setError(t.accountExists);
+        else setError(t.errors.SERVER_ERROR);
         return;
       }
       onLoggedIn(data.user);
@@ -335,60 +373,193 @@ export function LoginPortal({
         {/* Right Column: Login Card + 1-Click Role Accounts */}
         <section className="lg:col-span-6">
           <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/90 sm:p-8">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                <KeyRound className="h-4 w-4" />
-              </div>
-              <div>
-                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                  {t.loginTitle}
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{t.loginSubtitle}</p>
-              </div>
+            <div className="mb-5 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 dark:bg-slate-950">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('login');
+                  setError(null);
+                }}
+                className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                  authTab === 'login'
+                    ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                }`}
+              >
+                {t.loginTitle}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('register');
+                  setError(null);
+                }}
+                className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                  authTab === 'register'
+                    ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                }`}
+              >
+                {t.registerTab}
+              </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  {t.email}
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  {t.password}
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                />
-              </div>
-
-              {error ? (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-                  {error}
+            {authTab === 'login' ? (
+              <>
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <KeyRound className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                      {t.loginTitle}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{t.loginSubtitle}</p>
+                  </div>
                 </div>
-              ) : null}
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-700 disabled:opacity-60"
-              >
-                <UserCheck className="h-4 w-4" />
-                <span>{loading ? t.signingIn : t.signIn}</span>
-              </button>
-            </form>
+                <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      {t.email}
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      {t.password}
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                  </div>
+
+                  {error ? (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                      {error}
+                    </div>
+                  ) : null}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    <UserCheck className="h-4 w-4" />
+                    <span>{loading ? t.signingIn : t.signIn}</span>
+                  </button>
+                </form>
+              </>
+            ) : (
+              <>
+                <div>
+                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                    {t.registerTitle}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {t.registerSubtitle}
+                  </p>
+                </div>
+
+                <form onSubmit={handleRegister} className="mt-4 space-y-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      {t.ownerName} *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={3}
+                      value={regName}
+                      onChange={(e) => setRegName(e.target.value)}
+                      placeholder="Ej: Laura Martínez"
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {t.ownerDocument} *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        minLength={4}
+                        value={regDoc}
+                        onChange={(e) => setRegDoc(e.target.value.toUpperCase())}
+                        placeholder="CC-10203040"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {t.ownerPhone} *
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        minLength={6}
+                        value={regPhone}
+                        onChange={(e) => setRegPhone(e.target.value)}
+                        placeholder="+57 310 555 0000"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      {t.email} *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      {t.password} *
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                  </div>
+
+                  {error ? (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                      {error}
+                    </div>
+                  ) : null}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    <UserCheck className="h-4 w-4" />
+                    <span>{loading ? t.saving : t.createMyAccount}</span>
+                  </button>
+                </form>
+              </>
+            )}
 
             {/* Quick Role Switcher Demo Cards */}
             <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">

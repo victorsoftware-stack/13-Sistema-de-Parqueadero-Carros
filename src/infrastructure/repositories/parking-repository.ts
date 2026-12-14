@@ -92,21 +92,23 @@ export function createUserRecord(input: {
   documentId: string;
   role: Role;
   preferredLocale: Locale;
-  actorId: number;
+  actorId: number | null;
 }): PublicUser {
   const db = getDb();
   const nowIso = new Date().toISOString();
+  const cleanEmail = input.email.trim().toLowerCase();
+  const cleanDoc = input.documentId.trim().toUpperCase();
   const res = db
     .prepare(`
       INSERT INTO users (email, password_hash, full_name, phone, document_id, role, preferred_locale, is_active, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
     `)
     .run(
-      input.email.trim().toLowerCase(),
+      cleanEmail,
       input.passwordHash,
       input.fullName.trim(),
       input.phone.trim(),
-      input.documentId.trim().toUpperCase(),
+      cleanDoc,
       input.role,
       input.preferredLocale,
       nowIso,
@@ -114,8 +116,14 @@ export function createUserRecord(input: {
     );
 
   const newId = Number(res.lastInsertRowid);
-  logAudit(input.actorId, 'USER_CREATED', 'USER', String(newId), {
-    email: input.email,
+  if (input.role === 'CUSTOMER') {
+    db.prepare(`
+      UPDATE vehicle_owners SET user_id = ?, updated_at = ?
+      WHERE user_id IS NULL AND (document_id = ? OR lower(email) = lower(?))
+    `).run(newId, nowIso, cleanDoc, cleanEmail);
+  }
+  logAudit(input.actorId ?? newId, input.actorId ? 'USER_CREATED' : 'CUSTOMER_REGISTERED', 'USER', String(newId), {
+    email: cleanEmail,
     role: input.role,
   });
 
@@ -529,6 +537,7 @@ interface RawSessionRow {
   night_amount: number;
   total_amount: number;
   notes: string | null;
+  inspection_checklist: string | null;
   checked_in_by_name: string;
   checked_out_by_name: string | null;
   spot_id: number;
@@ -570,6 +579,7 @@ const SESSION_JOIN_QUERY = `
     ps.night_amount,
     ps.total_amount,
     ps.notes,
+    ps.inspection_checklist,
     u_in.full_name AS checked_in_by_name,
     u_out.full_name AS checked_out_by_name,
     sp.id AS spot_id,
@@ -675,6 +685,14 @@ function hydrateSessions(rows: RawSessionRow[]): ParkingSessionDetail[] {
       nightAmount: r.status === 'PARKED' ? liveQuote.nightAmount : Number(r.night_amount),
       totalAmount: r.status === 'PARKED' ? liveQuote.totalAmount : Number(r.total_amount),
       notes: r.notes,
+      inspectionChecklist: (() => {
+        try {
+          const parsed = JSON.parse(r.inspection_checklist || '[]');
+          return Array.isArray(parsed) ? parsed.map(String) : [];
+        } catch {
+          return [];
+        }
+      })(),
       checkedInByName: r.checked_in_by_name,
       checkedOutByName: r.checked_out_by_name,
       spot: {
@@ -726,6 +744,27 @@ export function lookupSessionsByPlate(plateRaw: string): ParkingSessionDetail[] 
     .prepare(`${SESSION_JOIN_QUERY} WHERE v.plate = ? ORDER BY ps.entry_time DESC LIMIT 5`)
     .all(plate) as unknown as RawSessionRow[];
   return hydrateSessions(rows);
+}
+
+export function lookupSessionByQrOrCode(rawCode: string): ParkingSessionDetail | null {
+  const trimmed = rawCode.trim();
+  if (!trimmed) return null;
+  const tokens = trimmed.split('|').map((s) => s.trim()).filter(Boolean);
+  const primary = tokens[0] ?? trimmed;
+  const maybePlate = normalizePlate(tokens[1] ?? primary);
+  const db = getDb();
+  const row = db
+    .prepare(`
+      ${SESSION_JOIN_QUERY}
+      LEFT JOIN payments p ON p.session_id = ps.id
+      WHERE upper(ps.ticket_code) = upper(?)
+         OR upper(p.receipt_number) = upper(?)
+         OR v.plate = ?
+      ORDER BY CASE WHEN ps.status IN ('PAID', 'PARKED') THEN 0 ELSE 1 END, ps.entry_time DESC
+      LIMIT 1
+    `)
+    .get(primary, primary, maybePlate) as RawSessionRow | undefined;
+  return row ? hydrateSessions([row])[0] : null;
 }
 
 export function listSessions(filters?: {
@@ -792,6 +831,7 @@ export function checkInVehicle(input: {
   ownerEmail?: string;
   spotId: number;
   notes?: string;
+  inspectionChecklist?: string[];
   actorId: number;
 }): ParkingSessionDetail {
   const db = getDb();
@@ -915,8 +955,8 @@ export function checkInVehicle(input: {
       .prepare(`
         INSERT INTO parking_sessions
           (ticket_code, vehicle_id, spot_id, entry_shift_id, checked_in_by,
-           entry_photo_url, entry_time, entry_shift_type, status, notes, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PARKED', ?, ?, ?)
+           entry_photo_url, entry_time, entry_shift_type, status, notes, inspection_checklist, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PARKED', ?, ?, ?, ?)
       `)
       .run(
         ticketCode,
@@ -928,6 +968,7 @@ export function checkInVehicle(input: {
         nowIso,
         activeShift.shift_type,
         input.notes?.trim() || null,
+        JSON.stringify(input.inspectionChecklist ?? []),
         nowIso,
         nowIso
       );

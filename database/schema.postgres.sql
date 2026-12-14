@@ -137,6 +137,7 @@ create table if not exists parking_sessions (
   night_amount numeric(12,2) not null default 0.00,
   total_amount numeric(12,2) not null default 0.00,
   notes text,
+  inspection_checklist jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

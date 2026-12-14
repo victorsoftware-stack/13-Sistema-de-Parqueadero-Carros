@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import type { PublicUser, Role } from '@/domain/types';
-import { getUserById } from '@/infrastructure/repositories/parking-repository';
+import { getUserById } from '@/infrastructure/repositories';
 
 export const SESSION_COOKIE_NAME = 'parkflow_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -85,7 +85,7 @@ export async function getAuthenticatedUser(): Promise<PublicUser | null> {
   if (!token) return null;
   const payload = verifySessionToken(token);
   if (!payload) return null;
-  const user = getUserById(payload.userId);
+  const user = await getUserById(payload.userId);
   if (!user || !user.isActive) return null;
   return user;
 }

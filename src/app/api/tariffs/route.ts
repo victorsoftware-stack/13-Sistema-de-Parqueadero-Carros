@@ -5,7 +5,7 @@ import { getAuthenticatedUser } from '@/infrastructure/security/auth';
 import {
   listTariffs,
   updateTariffConfig,
-} from '@/infrastructure/repositories/parking-repository';
+} from '@/infrastructure/repositories';
 
 const updateTariffSchema = z.object({
   vehicleType: z.enum(['SEDAN', 'SUV', 'PICKUP', 'HATCHBACK', 'EV', 'MOTORCYCLE']),
@@ -19,7 +19,7 @@ const updateTariffSchema = z.object({
 });
 
 export async function GET() {
-  return NextResponse.json({ tariffs: listTariffs() });
+  return NextResponse.json({ tariffs: await listTariffs() });
 }
 
 export async function PUT(request: Request) {
@@ -41,7 +41,7 @@ export async function PUT(request: Request) {
       );
     }
 
-    const updated = updateTariffConfig(parsed.data.vehicleType, parsed.data, user.id);
+    const updated = await updateTariffConfig(parsed.data.vehicleType, parsed.data, user.id);
     return NextResponse.json({ tariff: updated });
   } catch (err) {
     console.error('Tariff update error:', err);

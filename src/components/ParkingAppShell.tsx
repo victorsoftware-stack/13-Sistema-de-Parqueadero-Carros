@@ -14,6 +14,7 @@ import {
   Moon,
   Phone,
   Plus,
+  QrCode,
   Receipt,
   RefreshCw,
   Search,
@@ -39,6 +40,7 @@ import { CheckInModal } from '@/components/CheckInModal';
 import { VehicleDetailModal } from '@/components/VehicleDetailModal';
 import { ShiftConsole } from '@/components/ShiftConsole';
 import { AdminSettingsView } from '@/components/AdminSettingsView';
+import { QrScannerModal } from '@/components/QrScannerModal';
 
 type NavTab = 'overview' | 'vehicles' | 'shifts' | 'history' | 'admin';
 
@@ -65,6 +67,7 @@ export function ParkingAppShell({
   // Modals & refresh
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInSpotId, setCheckInSpotId] = useState<number | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [selectedSession, setSelectedSession] = useState<ParkingSessionDetail | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -478,17 +481,28 @@ export function ParkingAppShell({
               </button>
 
               {isStaff ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCheckInSpotId(null);
-                    setCheckInOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs shadow-blue-600/25 transition hover:bg-blue-700 sm:px-4"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span className="hidden sm:inline">{t.registerArrival}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setScannerOpen(true)}
+                    title={t.scanQrExit}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-extrabold text-slate-700 shadow-2xs transition hover:border-blue-400 hover:text-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 sm:px-3"
+                  >
+                    <QrCode className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    <span className="hidden xl:inline">{t.scanQrExit}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckInSpotId(null);
+                      setCheckInOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs shadow-blue-600/25 transition hover:bg-blue-700 sm:px-4"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span className="hidden sm:inline">{t.registerArrival}</span>
+                  </button>
+                </>
               ) : null}
 
               <button
@@ -1103,6 +1117,14 @@ export function ParkingAppShell({
             setCheckInSpotId(null);
           }}
           onSuccess={() => void refreshDashboard()}
+        />
+      ) : null}
+
+      {scannerOpen && isStaff ? (
+        <QrScannerModal
+          locale={locale}
+          onClose={() => setScannerOpen(false)}
+          onSessionFound={(found) => setSelectedSession(found)}
         />
       ) : null}
 

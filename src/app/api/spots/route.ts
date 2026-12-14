@@ -5,7 +5,7 @@ import { getAuthenticatedUser } from '@/infrastructure/security/auth';
 import {
   createParkingSpot,
   updateSpotStatus,
-} from '@/infrastructure/repositories/parking-repository';
+} from '@/infrastructure/repositories';
 
 const patchSpotSchema = z.object({
   spotId: z.number().int().positive(),
@@ -36,7 +36,7 @@ export async function PATCH(request: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: 'VALIDATION_ERROR' }, { status: 400 });
     }
-    updateSpotStatus(parsed.data.spotId, parsed.data.status, parsed.data.notes ?? null, user.id);
+    await updateSpotStatus(parsed.data.spotId, parsed.data.status, parsed.data.notes ?? null, user.id);
     return NextResponse.json({ ok: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'SERVER_ERROR';
@@ -59,10 +59,13 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: 'VALIDATION_ERROR' }, { status: 400 });
     }
-    const id = createParkingSpot({ ...parsed.data, actorId: user.id });
+    const id = await createParkingSpot({ ...parsed.data, actorId: user.id });
     return NextResponse.json({ id }, { status: 201 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'SERVER_ERROR';
-    return NextResponse.json({ error: msg }, { status: msg.includes('UNIQUE') ? 409 : 500 });
+    return NextResponse.json(
+      { error: msg },
+      { status: msg.includes('UNIQUE') || msg.includes('duplicate key') ? 409 : 500 }
+    );
   }
 }

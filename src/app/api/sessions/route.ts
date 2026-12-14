@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { hasPermission } from '@/domain/rbac';
 import { getAuthenticatedUser } from '@/infrastructure/security/auth';
-import { checkInVehicle, listSessions } from '@/infrastructure/repositories/parking-repository';
+import { checkInVehicle, listSessions } from '@/infrastructure/repositories';
 
 const checkInSchema = z.object({
   plate: z.string().min(4).max(16),
@@ -10,13 +10,14 @@ const checkInSchema = z.object({
   model: z.string().min(1).max(50),
   color: z.string().min(2).max(30),
   vehicleType: z.enum(['SEDAN', 'SUV', 'PICKUP', 'HATCHBACK', 'EV', 'MOTORCYCLE']),
-  photoUrl: z.string().min(5).max(300),
+  photoUrl: z.string().min(5).max(600),
   ownerFullName: z.string().min(3).max(80),
   ownerDocumentId: z.string().min(4).max(30),
   ownerPhone: z.string().min(6).max(30),
   ownerEmail: z.string().email().optional().or(z.literal('')),
   spotId: z.number().int().positive(),
   notes: z.string().max(300).optional(),
+  inspectionChecklist: z.array(z.string().max(40)).max(12).optional(),
 });
 
 export async function GET(request: Request) {
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
   const shiftParam = searchParams.get('shift');
 
   const isStaff = hasPermission(user.role, 'sessions:read_all');
-  const sessions = listSessions({
+  const sessions = await listSessions({
     activeOnly: statusParam === 'active',
     historyOnly: statusParam === 'history',
     shiftType: shiftParam === 'DAY' || shiftParam === 'NIGHT' ? shiftParam : undefined,
@@ -62,9 +63,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const session = checkInVehicle({
+    const session = await checkInVehicle({
       ...parsed.data,
       ownerEmail: parsed.data.ownerEmail || undefined,
+      inspectionChecklist: parsed.data.inspectionChecklist ?? [],
       actorId: user.id,
     });
     return NextResponse.json({ session }, { status: 201 });

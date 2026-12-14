@@ -137,6 +137,7 @@ export interface ParkingSessionDetail {
   nightAmount: number;
   totalAmount: number;
   notes: string | null;
+  inspectionChecklist: string[];
   checkedInByName: string;
   checkedOutByName: string | null;
   spot: {

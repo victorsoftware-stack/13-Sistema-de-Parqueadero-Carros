@@ -115,7 +115,7 @@ describe('ParkFlow Infrastructure: SQLite ACID Repository Flow', () => {
     const freeSpot = snapshotBefore.spots.find((s) => s.status === 'AVAILABLE');
     assert.ok(freeSpot, 'Should have an available spot');
 
-    // 1. Check-in new arriving car
+    // 1. Check-in new arriving car with inspection checklist
     const checkedIn = repo.checkInVehicle({
       plate: 'TST-999',
       brand: 'Kia',
@@ -127,11 +127,13 @@ describe('ParkFlow Infrastructure: SQLite ACID Repository Flow', () => {
       ownerDocumentId: 'CC-99887766',
       ownerPhone: '+57 300 000 9999',
       spotId: freeSpot.id,
+      inspectionChecklist: ['FRONT_SCRATCH', 'GLASS_OK'],
       actorId: admin.id,
     });
 
     assert.equal(checkedIn.vehicle.plate, 'TST-999');
     assert.equal(checkedIn.status, 'PARKED');
+    assert.deepEqual(checkedIn.inspectionChecklist, ['FRONT_SCRATCH', 'GLASS_OK']);
 
     // 2. Reject duplicate plate
     const anotherFreeSpot = snapshotBefore.spots.find(
@@ -154,7 +156,7 @@ describe('ParkFlow Infrastructure: SQLite ACID Repository Flow', () => {
       });
     }, /VEHICLE_ALREADY_PARKED/);
 
-    // 3. Process payment & immediate checkout
+    // 3. Process payment & verify QR lookup
     const paid = repo.processSessionPayment({
       sessionId: checkedIn.id,
       method: 'CARD',
@@ -163,6 +165,18 @@ describe('ParkFlow Infrastructure: SQLite ACID Repository Flow', () => {
     });
     assert.equal(paid.status, 'COMPLETED');
     assert.ok(paid.payment?.receiptNumber.startsWith('REC-'));
+
+    const scanned = repo.lookupSessionByQrOrCode(
+      `${paid.payment!.receiptNumber}|TST-999|${paid.payment!.amount}`
+    );
+    assert.ok(scanned);
+    assert.equal(scanned.id, paid.id);
+
+    // 3b. Rate limiter enforcement
+    const rlMod = await import('../src/infrastructure/security/rate-limit.ts');
+    assert.equal(rlMod.checkRateLimit('test-key', 2, 60_000).allowed, true);
+    assert.equal(rlMod.checkRateLimit('test-key', 2, 60_000).allowed, true);
+    assert.equal(rlMod.checkRateLimit('test-key', 2, 60_000).allowed, false);
 
     // 4. Switch active shift atomically
     const currentShift = repo.getActiveShift();

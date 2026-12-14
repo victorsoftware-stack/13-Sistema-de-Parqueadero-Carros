@@ -5,7 +5,7 @@ import { getAuthenticatedUser } from '@/infrastructure/security/auth';
 import {
   getSessionDetailById,
   processSessionPayment,
-} from '@/infrastructure/repositories/parking-repository';
+} from '@/infrastructure/repositories';
 
 const paySchema = z.object({
   method: z.enum(['CASH', 'CARD', 'TRANSFER', 'QR_DIGITAL']),
@@ -28,7 +28,7 @@ export async function POST(
     return NextResponse.json({ error: 'INVALID_SESSION_ID' }, { status: 400 });
   }
 
-  const existing = getSessionDetailById(sessionId);
+  const existing = await getSessionDetailById(sessionId);
   if (!existing) {
     return NextResponse.json({ error: 'SESSION_NOT_FOUND' }, { status: 404 });
   }
@@ -53,11 +53,10 @@ export async function POST(
       );
     }
 
-    // Customers pay digitally (card/transfer/QR) and leave session as PAID pending physical exit gate verification
     const effectiveMethod = !canPayAny && parsed.data.method === 'CASH' ? 'QR_DIGITAL' : parsed.data.method;
     const effectiveCheckoutNow = canPayAny ? parsed.data.checkoutNow : false;
 
-    const updated = processSessionPayment({
+    const updated = await processSessionPayment({
       sessionId,
       method: effectiveMethod,
       referenceCode: parsed.data.referenceCode,

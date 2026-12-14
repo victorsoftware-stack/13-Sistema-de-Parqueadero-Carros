@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { hasPermission } from '@/domain/rbac';
 import { getAuthenticatedUser } from '@/infrastructure/security/auth';
-import { completeSessionExit } from '@/infrastructure/repositories/parking-repository';
+import { completeSessionExit } from '@/infrastructure/repositories';
 
 export async function POST(
   _request: Request,
@@ -22,7 +22,7 @@ export async function POST(
   }
 
   try {
-    const session = completeSessionExit(sessionId, user.id);
+    const session = await completeSessionExit(sessionId, user.id);
     return NextResponse.json({ session });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'SERVER_ERROR';

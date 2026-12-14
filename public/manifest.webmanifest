@@ -1,0 +1,24 @@
+{
+  "name": "ParkFlow Pro — Sistema de Parqueadero",
+  "short_name": "ParkFlow Pro",
+  "description": "Gestión inteligente de parqueadero de carros con fotos, placas, dueños, turnos diurno/nocturno y pagos QR.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#2563eb",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

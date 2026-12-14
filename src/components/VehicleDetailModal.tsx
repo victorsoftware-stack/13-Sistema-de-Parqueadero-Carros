@@ -11,6 +11,7 @@ import {
   Landmark,
   Mail,
   MapPin,
+  MessageCircle,
   Moon,
   Phone,
   Printer,
@@ -45,8 +46,38 @@ export function VehicleDetailModal({
   const [method, setMethod] = useState<PaymentMethod>(isStaff ? 'CASH' : 'QR_DIGITAL');
   const [referenceCode, setReferenceCode] = useState('');
   const [checkoutNow, setCheckoutNow] = useState(isStaff);
+  const [posThermalMode, setPosThermalMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function buildWhatsAppUrl(): string {
+    const digits = current.owner.phone.replace(/[^\d]/g, '');
+    const amountText = formatMoney(displayTotal);
+    const lines =
+      locale === 'es'
+        ? [
+            `🚗 *ParkFlow Pro · ${current.payment ? 'Comprobante de Pago' : 'Ticket de Ingreso'}*`,
+            `• Ticket: ${current.ticketCode}`,
+            ...(current.payment ? [`• Recibo: ${current.payment.receiptNumber}`] : []),
+            `• Placa: *${current.vehicle.plate}* (${current.vehicle.brand} ${current.vehicle.model})`,
+            `• Celda: *${current.spot.code}* (${current.spot.zoneLabelEs})`,
+            `• Turno: ${t.shifts[current.entryShiftType]}`,
+            `• Ingreso: ${formatDateTime(current.entryTime, locale)}`,
+            `• ${current.payment ? 'Total Pagado' : 'Tarifa Actual'}: *${amountText}*`,
+          ]
+        : [
+            `🚗 *ParkFlow Pro · ${current.payment ? 'Payment Receipt' : 'Parking Ticket'}*`,
+            `• Ticket: ${current.ticketCode}`,
+            ...(current.payment ? [`• Receipt: ${current.payment.receiptNumber}`] : []),
+            `• Plate: *${current.vehicle.plate}* (${current.vehicle.brand} ${current.vehicle.model})`,
+            `• Bay: *${current.spot.code}* (${current.spot.zoneLabelEn})`,
+            `• Shift: ${t.shifts[current.entryShiftType]}`,
+            `• Arrival: ${formatDateTime(current.entryTime, locale)}`,
+            `• ${current.payment ? 'Total Paid' : 'Current Fee'}: *${amountText}*`,
+          ];
+    const encoded = encodeURIComponent(lines.join('\n'));
+    return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+  }
 
   const availableMethods: Array<{ id: PaymentMethod; icon: React.ComponentType<{ className?: string }> }> = isStaff
     ? [
@@ -224,11 +255,32 @@ export function VehicleDetailModal({
                   </div>
                 ) : null}
               </div>
+              {current.inspectionChecklist && current.inspectionChecklist.length > 0 ? (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {current.inspectionChecklist.map((code) => (
+                    <span
+                      key={code}
+                      className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
+                    >
+                      ✓ {t.inspectionItems[code] ?? code}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
               {current.notes ? (
                 <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-400">
                   {current.notes}
                 </p>
               ) : null}
+              <a
+                href={buildWhatsAppUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span>{t.sendWhatsApp}</span>
+              </a>
             </div>
           </div>
 
@@ -392,7 +444,10 @@ export function VehicleDetailModal({
               <div className="space-y-3">
                 <div
                   id="printable-receipt"
-                  className="rounded-2xl border-2 border-dashed border-emerald-300 bg-white p-4 shadow-xs dark:border-emerald-500/40 dark:bg-slate-950"
+                  data-pos-thermal={posThermalMode ? 'true' : 'false'}
+                  className={`rounded-2xl border-2 border-dashed border-emerald-300 bg-white p-4 shadow-xs dark:border-emerald-500/40 dark:bg-slate-950 ${
+                    posThermalMode ? 'mx-auto max-w-[300px] font-mono text-[11px]' : ''
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -443,11 +498,26 @@ export function VehicleDetailModal({
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    onClick={() => {
+                      setPosThermalMode(false);
+                      setTimeout(() => window.print(), 60);
+                    }}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
                     <Printer className="h-4 w-4" />
                     <span>{t.printReceipt}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPosThermalMode(true);
+                      setTimeout(() => window.print(), 60);
+                    }}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    <Receipt className="h-4 w-4 text-blue-600" />
+                    <span>{t.printPosThermal}</span>
                   </button>
 
                   {isPaid && isStaff ? (

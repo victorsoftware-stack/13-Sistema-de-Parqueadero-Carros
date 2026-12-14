@@ -8,3 +8,5 @@ public/uploads/
 *.db
 *.db-wal
 *.db-shm
+*.tsbuildinfo
+.env*

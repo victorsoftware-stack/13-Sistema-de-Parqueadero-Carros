@@ -6,7 +6,7 @@ import {
   createUserRecord,
   listUsers,
   toggleUserActive,
-} from '@/infrastructure/repositories/parking-repository';
+} from '@/infrastructure/repositories';
 
 const createUserSchema = z.object({
   email: z.string().email(),
@@ -31,7 +31,7 @@ export async function GET() {
   if (!hasPermission(user.role, 'users:manage')) {
     return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
   }
-  return NextResponse.json({ users: listUsers() });
+  return NextResponse.json({ users: await listUsers() });
 }
 
 export async function POST(request: Request) {
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const created = createUserRecord({
+    const created = await createUserRecord({
       email: parsed.data.email,
       passwordHash: hashPassword(parsed.data.password),
       fullName: parsed.data.fullName,
@@ -66,7 +66,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ user: created }, { status: 201 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'SERVER_ERROR';
-    return NextResponse.json({ error: msg }, { status: msg.includes('UNIQUE') ? 409 : 500 });
+    return NextResponse.json(
+      { error: msg },
+      { status: msg.includes('UNIQUE') || msg.includes('duplicate key') ? 409 : 500 }
+    );
   }
 }
 
@@ -88,7 +91,7 @@ export async function PATCH(request: Request) {
     if (parsed.data.userId === user.id && !parsed.data.isActive) {
       return NextResponse.json({ error: 'CANNOT_DEACTIVATE_SELF' }, { status: 400 });
     }
-    const updated = toggleUserActive(parsed.data.userId, parsed.data.isActive, user.id);
+    const updated = await toggleUserActive(parsed.data.userId, parsed.data.isActive, user.id);
     return NextResponse.json({ user: updated });
   } catch (err) {
     console.error('Patch user error:', err);

@@ -52,4 +52,11 @@
     border: none !important;
     padding: 16px !important;
   }
+  #printable-receipt[data-pos-thermal="true"] {
+    width: 78mm !important;
+    max-width: 78mm !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+    font-size: 11px !important;
+    padding: 4mm !important;
+  }
 }

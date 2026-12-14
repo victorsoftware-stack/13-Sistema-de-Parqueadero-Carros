@@ -6,7 +6,7 @@ import {
   closeAndOpenShift,
   getActiveShift,
   listShifts,
-} from '@/infrastructure/repositories/parking-repository';
+} from '@/infrastructure/repositories';
 
 const switchShiftSchema = z.object({
   nextShiftType: z.enum(['DAY', 'NIGHT']),
@@ -23,7 +23,8 @@ export async function GET() {
   if (!hasPermission(user.role, 'shifts:read')) {
     return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
   }
-  return NextResponse.json({ activeShift: getActiveShift(), shifts: listShifts(20) });
+  const [activeShift, shifts] = await Promise.all([getActiveShift(), listShifts(20)]);
+  return NextResponse.json({ activeShift, shifts });
 }
 
 export async function POST(request: Request) {
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const shift = closeAndOpenShift({
+    const shift = await closeAndOpenShift({
       nextShiftType: parsed.data.nextShiftType,
       operatorId: user.id,
       closingCash: parsed.data.closingCash,

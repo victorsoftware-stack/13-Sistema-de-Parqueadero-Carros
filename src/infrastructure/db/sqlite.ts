@@ -178,6 +178,7 @@ function initSchema(db: DatabaseSync): void {
       night_amount REAL NOT NULL DEFAULT 0,
       total_amount REAL NOT NULL DEFAULT 0,
       notes TEXT,
+      inspection_checklist TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -227,6 +228,12 @@ function initSchema(db: DatabaseSync): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+
+  try {
+    db.exec("ALTER TABLE parking_sessions ADD COLUMN inspection_checklist TEXT NOT NULL DEFAULT '[]';");
+  } catch {
+    // Column already exists
+  }
 }
 
 function seedIfEmpty(db: DatabaseSync): void {
